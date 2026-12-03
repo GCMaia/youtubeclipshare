@@ -96,9 +96,10 @@ plan allows 100,000 clip page views a day; files like the player script and icon
 
 The site's pages:
 - `/`: the home page (`web/index.html`), with links to the extension in the Chrome Web Store, the
-  privacy policy, this repository and the "Buy me a pizza" page. Old-style clip links
-  (`/?v=…&t=…&end=…`) are sent on to the player.
+  release notes, the privacy policy, this repository and the "Buy me a pizza" page. Old-style clip
+  links (`/?v=…&t=…&end=…`) are sent on to the player.
 - `/watch/…`: the clip player (`web/watch.html`, `player.js`, `player.css`).
+- `/releases`: what changed in each version, generated from `CHANGELOG.md`.
 - `/privacy`: the privacy policy, generated from `store/privacy-policy.md`.
 
 To try the Worker on your computer: `npx wrangler dev`, then open
@@ -126,8 +127,9 @@ previews need the Worker. Don't add that file here: on Cloudflare it would answe
 the Worker gets to add the preview.
 
 The build command regenerates the copies in `web/` on every deploy. Still run
-`node tools/build-site.mjs` after changing `src/clip-utils.js`, `_locales/`, `icons/` or
-`store/privacy-policy.md`, because the tests fail until the copies in the repository are up to date.
+`node tools/build-site.mjs` after changing `src/clip-utils.js`, `_locales/`, `icons/`,
+`store/privacy-policy.md` or `CHANGELOG.md`, because the tests fail until the copies in the
+repository are up to date.
 The privacy policy is published as https://youclip.ca/privacy (`web/privacy.html`).
 
 ## Languages
@@ -151,9 +153,12 @@ To try another language, start Chrome with a different language. On Windows:
 
 1. For an update, raise `version` in `manifest.json`. Each upload needs a higher version than the
    last one. The first upload can stay at 1.0.0.
-2. Run `node --test`, then `node tools/package.mjs`. This creates `dist/youclip-<version>.zip`
+2. Add the new version at the top of `CHANGELOG.md`, in words users understand, and run
+   `node tools/build-site.mjs`. The notes appear at https://youclip.ca/releases once pushed, without
+   going through the store's review. The same text can go in a GitHub release for the version.
+3. Run `node --test`, then `node tools/package.mjs`. This creates `dist/youclip-<version>.zip`
    with only the files the extension needs.
-3. Upload the zip in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
+4. Upload the zip in the [Chrome Web Store Developer Dashboard](https://chrome.google.com/webstore/devconsole).
    `store/listing.md` walks through every dashboard field, with the text to paste. The privacy
    policy URL is https://youclip.ca/privacy. The promo tile is `store/promo-tile-440x280.png`.
    You take the screenshots yourself (see `store/listing.md`).
@@ -171,11 +176,12 @@ To try another language, start Chrome with a different language. On Windows:
 | `tools/make-icons.mjs` | Regenerates `icons/*.png` (`node tools/make-icons.mjs`). |
 | `tools/package.mjs` | Builds the store upload zip into `dist/`. |
 | `tools/make-promo-tile.mjs` | Renders the store's promo tile from `store/promo-tile.html` (needs Edge or Chrome). |
-| `web/` | The web player for "Link for everyone" links: a static site to upload to any static host. `clip-utils.js`, `strings.js`, `privacy.html` and the icons in it are generated. |
+| `web/` | The web player for "Link for everyone" links: a static site to upload to any static host. `clip-utils.js`, `strings.js`, `privacy.html`, `releases.html` and the icons in it are generated. |
 | `tools/build-site.mjs` | Updates the generated files in `web/` (`node tools/build-site.mjs`). |
 | `wrangler.jsonc` | Cloudflare settings for hosting `web/` at youclip.ca. |
 | `worker/` | The Cloudflare Worker that adds link previews (title, thumbnail) to clip pages. |
 | `store/` | Store listing text and privacy policy. |
+| `CHANGELOG.md` | What changed in each version, published as https://youclip.ca/releases. |
 | `test/` | Unit tests and translation checks (`node --test`). |
 
 The Clip buttons depend on YouTube's markup, which YouTube changes from time to time. They go first
