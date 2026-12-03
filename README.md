@@ -178,6 +178,10 @@ To try another language, start Chrome with a different language. On Windows:
 | `store/` | Store listing text and privacy policy. |
 | `test/` | Unit tests and translation checks (`node --test`). |
 
-The Clip button depends on YouTube's markup (the `#top-level-buttons-computed` row inside
-`ytd-watch-metadata`), which YouTube changes from time to time. If the button stops appearing,
-update `injectClipButtons()` in `src/content.js`. The toolbar popup keeps working either way.
+The Clip buttons depend on YouTube's markup, which YouTube changes from time to time. They go first
+in the row of buttons that holds Like: under the video (the `#top-level-buttons-computed` row inside
+`ytd-watch-metadata`) and, in fullscreen, in the buttons inside the player
+(`yt-player-quick-action-buttons`). If YouTube moves Like to another row, the button follows it; if
+YouTube renames its Like button, those two rows are still used. Only when both change does the
+button stop appearing: then update `LIKE`, `ROW_UNDER_VIDEO` or `ROW_IN_PLAYER` in
+`src/content.js`. The toolbar popup keeps working either way.

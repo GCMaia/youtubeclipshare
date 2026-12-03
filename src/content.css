@@ -53,7 +53,40 @@ html[dark] .ytcs-clip-button:focus-visible {
   outline-color: #3ea6ff;
 }
 
-/* ------------------------------------------------ picker (pop-over under the button) */
+/* Fullscreen: icon-only Clip button, first in the bar of round buttons YouTube shows inside
+ * the player (Like, Dislike, Comments, Share…), sized like YouTube's own buttons there. */
+.ytcs-player-clip-button {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  width: 48px;
+  height: 32px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  background: transparent;
+  color: #ffffff;
+  cursor: pointer;
+}
+
+.ytcs-player-clip-button:hover {
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.ytcs-player-clip-button[aria-expanded="true"] {
+  background: rgba(255, 255, 255, 0.2);
+}
+
+.ytcs-player-clip-button:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: -2px;
+}
+
+/* ------------------------------------------------ picker (pop-over under the button)
+ * In fullscreen it sits inside the player instead, above the Clip button there. */
 
 .ytcs-picker {
   --ytcs-surface: #ffffff;

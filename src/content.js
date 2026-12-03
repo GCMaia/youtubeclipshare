@@ -3,8 +3,9 @@
  *
  * 1. Viewer side: when the URL is a clip link (…&t=83s&end=120), make sure playback
  *    starts at `t` and pause the video when it reaches `end`.
- * 2. Sharer side: add a "Clip" button left of the Like button. It opens a pop-over where the
- *    user picks start/end times, optionally a clip title, and copies the clip link.
+ * 2. Sharer side: add a "Clip" button left of the Like button (and, in fullscreen, to the
+ *    buttons YouTube shows inside the player). It opens a pop-over where the user picks
+ *    start/end times, optionally a clip title, and copies the clip link.
  * 3. Answer messages from the toolbar popup, which offers the same picker.
  *
  * YouTube enforces Trusted Types, so all UI is built with DOM APIs (no innerHTML).
@@ -64,8 +65,10 @@
   const getPageVideo = () => document.querySelector('#movie_player video.html5-main-video');
   const playerOf = (video) => video.closest('.html5-video-player');
   const urlVideoId = () => C.getVideoIdFromUrl(location.href);
+  /** A regular watch page: /watch?v=… or /live/… (live streams and past streams keep that URL). */
+  const isWatchPage = () => location.pathname === '/watch' || location.pathname.startsWith('/live/');
   /** The video of the regular watch page (not Shorts, not the miniplayer on other pages). */
-  const watchVideoId = () => (location.pathname === '/watch' ? urlVideoId() : null);
+  const watchVideoId = () => (isWatchPage() ? urlVideoId() : null);
 
   function isAdPlaying(video) {
     const player = playerOf(video);
@@ -643,6 +646,7 @@
       hintEl
     );
     C.applyLocale(root);
+    isolateFromPlayer(root); // in fullscreen it sits inside the player: clicks must not pause the video
 
     const state = { videoId: null, link: '' };
 
@@ -650,7 +654,7 @@
     function refresh() {
       state.videoId = watchVideoId();
       root.dataset.video = state.videoId ?? '';
-      root.classList.toggle('ytcs-dark', onDarkBackground(document.body));
+      root.classList.toggle('ytcs-dark', pickerInPlayer || onDarkBackground(document.body));
       if (!state.videoId) return;
       const range = initialRange(state.videoId, true);
       startInput.value = range.start;
@@ -756,7 +760,10 @@
   let pickerOpen = false;
   onClipChanged = () => picker?.update(); // a preview started or ended: show/hide "Cancel preview"
   let pickerButton = null; // the Clip button the open picker hangs under
+  let pickerInPlayer = false; // opened from the Clip button inside the player (fullscreen)
   let pickerRaf = 0;
+
+  const togglePicker = (button) => (pickerOpen && pickerButton === button ? closePicker() : openPicker(button));
 
   function createClipButton() {
     const button = h(
@@ -765,7 +772,26 @@
       scissorsIcon(20),
       h('span', {}, t('clipButton'))
     );
-    button.addEventListener('click', () => (pickerOpen && pickerButton === button ? closePicker() : openPicker(button)));
+    button.addEventListener('click', () => togglePicker(button));
+    return button;
+  }
+
+  /** The icon-only Clip button for the round buttons YouTube shows inside the player in fullscreen. */
+  function createPlayerClipButton() {
+    const button = h(
+      'button',
+      {
+        class: 'ytcs-player-clip-button',
+        type: 'button',
+        title: t('actionTitle'),
+        'aria-label': t('actionTitle'),
+        'aria-haspopup': 'dialog',
+        'aria-expanded': 'false',
+      },
+      scissorsIcon(24)
+    );
+    isolateFromPlayer(button);
+    button.addEventListener('click', () => togglePicker(button));
     return button;
   }
 
@@ -807,11 +833,15 @@
     if (!picker.root.isConnected) document.body.append(picker.root);
     pickerButton?.setAttribute('aria-expanded', 'false');
     pickerButton = button;
+    pickerInPlayer = !!button.closest('#movie_player');
     button.setAttribute('aria-expanded', 'true');
     pickerOpen = true;
-    leaveTheaterMode();
-    const player = document.getElementById('movie_player');
-    if (player && player.getBoundingClientRect().top < 56) window.scrollTo({ top: 0, behavior: 'smooth' });
+    picker.root.dataset.pos = '';
+    if (!pickerInPlayer) {
+      leaveTheaterMode();
+      const player = document.getElementById('movie_player');
+      if (player && player.getBoundingClientRect().top < 56) window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
     picker.root.hidden = false;
     picker.refresh();
     cancelAnimationFrame(pickerRaf);
@@ -836,6 +866,7 @@
     pickerRaf = requestAnimationFrame(layoutPicker);
     if (!pickerButton?.isConnected || watchVideoId() !== picker.root.dataset.video) return closePicker();
     const root = picker.root;
+    if (pickerInPlayer) return layoutPickerInPlayer(root);
 
     const column = sideColumn();
     if (column) {
@@ -866,14 +897,89 @@
     root.style.top = `${y}px`;
   }
 
-  /** Adds the Clip button at the start of the watch page's action buttons, left of Like/Dislike. */
+  // Fullscreen shows only the player, so the picker goes inside it, just above the Clip button
+  // in YouTube's bar. That bar shifts when YouTube hides its controls; the picker stays put then.
+  function layoutPickerInPlayer(root) {
+    const player = pickerButton.closest('#movie_player');
+    if (!player) return closePicker();
+    if (root.parentElement !== player) player.append(root);
+    root.classList.remove('ytcs-docked');
+    root.style.visibility = '';
+    if (root.dataset.pos && player.classList.contains('ytp-autohide')) return;
+
+    const r = pickerButton.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+    const p = player.getBoundingClientRect();
+    const margin = 16;
+    const left = Math.round(Math.max(margin, Math.min(r.left - p.left, p.width - root.offsetWidth - margin)));
+    const top = Math.round(Math.max(margin, r.top - p.top - root.offsetHeight - 12));
+    const pos = `${left},${top}`;
+    if (root.dataset.pos === pos) return;
+    root.dataset.pos = pos;
+    root.style.left = `${left}px`;
+    root.style.top = `${top}px`;
+  }
+
+  // Entering or leaving fullscreen swaps which Clip button is on screen: close the picker.
+  // Times and title typed so far are kept for when it opens again.
+  document.addEventListener('fullscreenchange', () => closePicker());
+
+  // Where the Clip buttons go: first in the row of buttons that holds Like, so left of Like and of
+  // anything YouTube puts before it. The rows are known by name (ROW_…). When YouTube's markup
+  // changes and Like is no longer in that row, the button follows Like to the row it's in now;
+  // when Like itself can't be found (renamed), the known row is still used.
+  const LIKE_GROUP = 'segmented-like-dislike-button-view-model, ytd-segmented-like-dislike-button-renderer';
+  const LIKE = `${LIKE_GROUP}, like-button-view-model`;
+  const ROW_UNDER_VIDEO = 'ytd-watch-metadata #top-level-buttons-computed';
+  const ROW_IN_PLAYER = '#movie_player yt-player-quick-action-buttons'; // shown in fullscreen
+
+  let clipButton = null; // under the video
+  let playerClipButton = null; // inside the player, in fullscreen
+
+  /** The video's Like button (with Dislike, when they're one group): under the video or inside the player. */
+  function findLike(inPlayer) {
+    const likes = [...document.querySelectorAll(LIKE)]
+      .map((el) => el.closest(LIKE_GROUP) ?? el)
+      // Comments and side panels have Like buttons of their own.
+      .filter((el) => !!el.closest('#movie_player') === inPlayer)
+      .filter((el) => !el.closest('ytd-comments, #comments, #secondary, ytd-engagement-panel-section-list-renderer'));
+    // The bar inside the player is hidden outside fullscreen; under the video, prefer the one on screen.
+    if (inPlayer || likes.length < 2) return likes[0];
+    return likes.find((el) => el.getBoundingClientRect().width > 0) ?? likes[0];
+  }
+
+  /** The row that holds `el`: its nearest ancestor with other children (wrappers around it alone are skipped). */
+  function rowOf(el) {
+    while (el.parentElement && el.parentElement !== document.body && el.parentElement.childElementCount === 1) {
+      el = el.parentElement;
+    }
+    return el.parentElement;
+  }
+
+  /** The row for a Clip button: the known row while it holds Like, otherwise the row Like is in now. */
+  function buttonRow(knownRow, inPlayer) {
+    const known = document.querySelector(knownRow);
+    const like = findLike(inPlayer);
+    return !like || known?.contains(like) ? known : rowOf(like);
+  }
+
+  function putFirst(row, button) {
+    // Missing, or YouTube inserted its own buttons in front of it: (re)place it first.
+    if (row && row.firstElementChild !== button) row.prepend(button);
+  }
+
+  /** Adds the Clip buttons: under the video, and in the buttons YouTube shows inside the player in fullscreen. */
   function injectClipButtons() {
-    if (location.pathname !== '/watch') return;
-    for (const bar of document.querySelectorAll('ytd-watch-metadata #top-level-buttons-computed')) {
-      const existing = bar.querySelector(':scope > .ytcs-clip-button');
-      if (existing === bar.firstElementChild) continue;
-      // Missing, or YouTube inserted its own buttons in front of it: (re)place it first.
-      bar.prepend(existing ?? createClipButton());
+    if (!isWatchPage()) return;
+
+    putFirst(buttonRow(ROW_UNDER_VIDEO, false), (clipButton ??= createClipButton()));
+
+    // YouTube shows and hides the bar inside the player itself: only in fullscreen, and not
+    // during ads, menus or seeking.
+    const bar = buttonRow(ROW_IN_PLAYER, true);
+    // Leave an empty bar alone: YouTube fills it in, and our button alone would make it show.
+    if (bar && [...bar.children].some((child) => child !== playerClipButton)) {
+      putFirst(bar, (playerClipButton ??= createPlayerClipButton()));
     }
   }
 
