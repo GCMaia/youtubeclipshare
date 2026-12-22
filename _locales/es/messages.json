@@ -181,5 +181,69 @@
   },
   "cancelPreviewTooltip": {
     "message": "Detener la vista previa y volver a donde estabas en el video"
+  },
+  "nextClip": {
+    "message": "Siguiente clip",
+    "description": "Button next to Preview: adds the clip being edited to the link and clears the times for another clip. Also the button at the end of a clip that plays the link's next clip."
+  },
+  "previousClip": {
+    "message": "Clip anterior",
+    "description": "Button at the end of a clip (not the first) in a link with several clips: plays the clip before it."
+  },
+  "nextClipTooltip": {
+    "message": "Añade este clip al enlace y empieza el siguiente (hasta $MAX$ clips)",
+    "description": "Tooltip of the Next clip button.",
+    "placeholders": {
+      "max": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "clipListItem": {
+    "message": "Clip $NUMBER$ - Inicio: $START$ Fin: $END$",
+    "description": "One clip already added to a link with several clips, listed under the link, e.g. \"Clip 1 - Start: 0:43 End: 0:50\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "1"
+      },
+      "start": {
+        "content": "$2",
+        "example": "0:43"
+      },
+      "end": {
+        "content": "$3",
+        "example": "0:50"
+      }
+    }
+  },
+  "removeClip": {
+    "message": "Quitar el clip $NUMBER$",
+    "description": "Tooltip and label of the ✕ button that removes one clip from that list.",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "badgeLabelMulti": {
+    "message": "Clip $NUMBER$ de $COUNT$: $RANGE$",
+    "description": "Label on the video player while a link with several clips plays, e.g. \"Clip 2 of 3: 1:23 – 2:00\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      },
+      "count": {
+        "content": "$2",
+        "example": "3"
+      },
+      "range": {
+        "content": "$3",
+        "example": "1:23 – 2:00"
+      }
+    }
   }
 }

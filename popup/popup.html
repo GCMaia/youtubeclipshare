@@ -49,11 +49,14 @@
       </div>
 
       <input id="link" class="input link" type="text" dir="ltr" readonly spellcheck="false" data-i18n-aria-label="clipLinkLabel" aria-label="Clip link" />
+      <!-- Clips already added with "Next clip" (popup.js fills it in). -->
+      <ol id="clips" class="clips"></ol>
       <p id="error" class="error" role="status" aria-live="polite"></p>
 
       <div class="actions">
         <button id="cancel-preview" class="btn" type="button" data-i18n="cancelPreview" data-i18n-title="cancelPreviewTooltip" hidden>Cancel preview</button>
         <button id="preview" class="btn" type="button" data-i18n="preview" data-i18n-title="previewTooltip">Preview</button>
+        <button id="next-clip" class="btn" type="button" data-i18n="nextClip">Next clip</button>
         <button id="copy" class="btn primary" type="button" data-i18n="copyClipLink">Copy clip link</button>
       </div>
 

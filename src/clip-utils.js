@@ -3,19 +3,29 @@
  * Loaded as a content script, by the popup, by the web player and by the Node tests.
  *
  * Clip link formats:
- *   https://www.youtube.com/watch?v=<id>&t=<start>s&end=<end>
+ *   https://www.youtube.com/watch?v=<id>&t=<start>s&end=<end>[&more=<start>-<end>…]
  *     - `t` is YouTube's own start parameter, so the link still starts at the
  *       right moment for viewers who don't have the extension.
  *     - `end` (seconds) is read by the extension, which pauses playback there.
- *   <WEB_PLAYER_URL>watch/<id>?start=<start>&end=<end>[&title=<clip title>]
+ *   <WEB_PLAYER_URL>watch/<id>?start=<start>&end=<end>[&more=<start>-<end>…][&title=<clip title>]
  *     - YouClip's web player (web/, at youclip.ca), which plays just the clip for anyone.
  *     - `title` is optional and shown above the video's own name.
+ *
+ * A link holds up to MAX_CLIPS clips of the same video, played one after the other. The
+ * first is in t/start and end, so a link with one clip looks as it always has; each further
+ * clip is a `more` parameter in seconds (more=60-75), in playing order. Links read as a list
+ * of clips: { videoId, clips: [{ start, end }, …] }.
  */
 (function (root) {
   'use strict';
 
   const END_PARAM = 'end';
+  const MORE_PARAM = 'more';
+  const MAX_CLIPS = 5; // clips in one link
   const VIDEO_ID_RE = /^[\w-]{11}$/;
+
+  /** How long a list of clips plays, in seconds. */
+  const totalLength = (clips) => clips.reduce((sum, clip) => sum + (clip.end - clip.start), 0);
 
   /** 83 -> "1:23", 3723 -> "1:02:03" */
   function formatTime(totalSeconds) {
@@ -65,6 +75,22 @@
   }
 
   /**
+   * What the share picker's fields add up to (the Clip button's picker and the toolbar popup).
+   * `added` are the clips already added with "Next clip"; the times being edited join them
+   * once both are filled in. Empty times are fine after "Next clip" (the link is then just the
+   * clips added), anything else invalid is an error. Returns { clips, error, blank }: the
+   * clips for the link, null or a validateClip() error, and whether both times are empty.
+   */
+  function pickerClips(added, startText, endText, duration) {
+    const blank = !String(startText ?? '').trim() && !String(endText ?? '').trim();
+    if (blank && added.length) return { clips: added.slice(), error: null, blank };
+    const start = parseTime(startText);
+    const end = parseTime(endText);
+    const error = validateClip(start, end, duration);
+    return { clips: error ? [] : [...added, { start, end }], error, blank };
+  }
+
+  /**
    * Translated UI text from _locales/<language>/messages.json. Chrome picks the
    * language from the browser's display language (by default the system language)
    * and falls back to English. Outside the extension (tests) it returns the key.
@@ -109,16 +135,22 @@
     return 'en';
   }
 
-  function setClipParams(url, videoId, start, end) {
-    url.searchParams.set('v', videoId);
-    url.searchParams.set('t', `${start}s`);
-    url.searchParams.set(END_PARAM, String(end));
-    return url.toString();
+  /** Adds the clips after the first as `more` parameters (at most MAX_CLIPS clips in all). */
+  function addMoreClips(url, clips) {
+    for (const clip of clips.slice(1, MAX_CLIPS)) url.searchParams.append(MORE_PARAM, `${clip.start}-${clip.end}`);
   }
 
-  /** A youtube.com link: starts at `start` for everyone, stops at `end` for people with the extension. */
-  function buildClipUrl(videoId, start, end) {
-    return setClipParams(new URL('https://www.youtube.com/watch'), videoId, start, end);
+  /**
+   * A youtube.com link for a list of clips [{ start, end }, …]: starts at the first clip for
+   * everyone; people with the extension get just the clips, one after the other.
+   */
+  function buildClipUrl(videoId, clips) {
+    const url = new URL('https://www.youtube.com/watch');
+    url.searchParams.set('v', videoId);
+    url.searchParams.set('t', `${clips[0].start}s`);
+    url.searchParams.set(END_PARAM, String(clips[0].end));
+    addMoreClips(url, clips);
+    return url.toString();
   }
 
   // Address where YouClip's web player (the web/ folder) is hosted. It plays a clip
@@ -141,11 +173,12 @@
     return Array.from(text).slice(0, MAX_TITLE_LENGTH).join('').trim();
   }
 
-  /** A web player link, which works without the extension: <base>watch/<id>?start=…&end=…[&title=…] */
-  function buildWebClipUrl(videoId, start, end, title = '', base = WEB_PLAYER_URL) {
+  /** A web player link, which works without the extension: <base>watch/<id>?start=…&end=…[&more=…][&title=…] */
+  function buildWebClipUrl(videoId, clips, title = '', base = WEB_PLAYER_URL) {
     const url = new URL(`watch/${videoId}`, base);
-    url.searchParams.set('start', String(start));
-    url.searchParams.set('end', String(end));
+    url.searchParams.set('start', String(clips[0].start));
+    url.searchParams.set('end', String(clips[0].end));
+    addMoreClips(url, clips);
     const cleanTitle = cleanClipTitle(title);
     if (cleanTitle) url.searchParams.set(TITLE_PARAM, cleanTitle);
     return url.toString();
@@ -155,11 +188,9 @@
   const LINK_TYPES = WEB_PLAYER_URL ? ['everyone', 'youtube'] : ['youtube'];
   const DEFAULT_LINK_TYPE = LINK_TYPES[0];
 
-  /** The link the picker copies. The clip title only goes in web player links, which show it. */
-  function buildClipLink(linkType, videoId, start, end, title = '') {
-    return linkType === 'everyone' && WEB_PLAYER_URL
-      ? buildWebClipUrl(videoId, start, end, title)
-      : buildClipUrl(videoId, start, end);
+  /** The link the picker copies, for its clips. The clip title only goes in web player links, which show it. */
+  function buildClipLink(linkType, videoId, clips, title = '') {
+    return linkType === 'everyone' && WEB_PLAYER_URL ? buildWebClipUrl(videoId, clips, title) : buildClipUrl(videoId, clips);
   }
 
   function toUrl(href) {
@@ -189,7 +220,19 @@
     return id && VIDEO_ID_RE.test(id) ? id : null;
   }
 
-  /** Returns { videoId, start, end } when the URL is a clip link, otherwise null. */
+  /** The link's first clip followed by its `more` clips (unreadable ones are skipped), at most MAX_CLIPS. */
+  function clipsFrom(url, start, end) {
+    const clips = [{ start, end }];
+    for (const value of url.searchParams.getAll(MORE_PARAM)) {
+      const m = value.match(/^([^-]+)-([^-]+)$/);
+      const moreStart = m ? parseTime(m[1]) : null;
+      const moreEnd = m ? parseTime(m[2]) : null;
+      if (moreStart != null && moreEnd != null && moreEnd > moreStart) clips.push({ start: moreStart, end: moreEnd });
+    }
+    return clips.slice(0, MAX_CLIPS);
+  }
+
+  /** Returns { videoId, clips: [{ start, end }, …] } when the URL is a clip link, otherwise null. */
   function parseClipFromUrl(href) {
     const url = toUrl(href);
     if (!url) return null;
@@ -199,13 +242,13 @@
     const end = parseTime(endRaw);
     const start = parseTime(url.searchParams.get('t') ?? url.searchParams.get('start') ?? '0') ?? 0;
     if (end == null || end <= start) return null;
-    return { videoId, start, end };
+    return { videoId, clips: clipsFrom(url, start, end) };
   }
 
   /**
-   * Reads the clip from a web player link: /watch/<id>?start=…&end=…[&title=…] (also accepts
-   * `t` for the start, and the YouTube-style ?v=…&t=…&end=… form). Returns
-   * { videoId, start, end, title? } (title only when the link has one), or null.
+   * Reads the clips from a web player link: /watch/<id>?start=…&end=…[&more=…][&title=…] (also
+   * accepts `t` for the start, and the YouTube-style ?v=…&t=…&end=… form). Returns
+   * { videoId, clips, title? } (title only when the link has one), or null.
    */
   function parseWebClipUrl(href) {
     let url;
@@ -219,7 +262,7 @@
     if (m) {
       const end = parseTime(url.searchParams.get(END_PARAM));
       const start = parseTime(url.searchParams.get('start') ?? url.searchParams.get('t') ?? '0') ?? 0;
-      clip = end == null || end <= start ? null : { videoId: m[1], start, end };
+      clip = end == null || end <= start ? null : { videoId: m[1], clips: clipsFrom(url, start, end) };
     } else {
       clip = parseClipFromUrl(`https://www.youtube.com/watch${url.search}`);
     }
@@ -230,6 +273,8 @@
 
   const api = {
     END_PARAM,
+    MAX_CLIPS,
+    totalLength,
     WEB_PLAYER_URL,
     MAX_TITLE_LENGTH,
     cleanClipTitle,
@@ -238,6 +283,7 @@
     formatTime,
     parseTime,
     validateClip,
+    pickerClips,
     msg,
     applyLocale,
     isRtlLang,

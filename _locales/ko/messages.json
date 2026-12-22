@@ -181,5 +181,69 @@
   },
   "cancelPreviewTooltip": {
     "message": "미리보기를 멈추고 동영상의 원래 위치로 돌아갑니다"
+  },
+  "nextClip": {
+    "message": "다음 클립",
+    "description": "Button next to Preview: adds the clip being edited to the link and clears the times for another clip. Also the button at the end of a clip that plays the link's next clip."
+  },
+  "previousClip": {
+    "message": "이전 클립",
+    "description": "Button at the end of a clip (not the first) in a link with several clips: plays the clip before it."
+  },
+  "nextClipTooltip": {
+    "message": "이 클립을 링크에 추가하고 다음 클립을 시작합니다(최대 $MAX$개)",
+    "description": "Tooltip of the Next clip button.",
+    "placeholders": {
+      "max": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "clipListItem": {
+    "message": "클립 $NUMBER$ - 시작: $START$ 종료: $END$",
+    "description": "One clip already added to a link with several clips, listed under the link, e.g. \"Clip 1 - Start: 0:43 End: 0:50\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "1"
+      },
+      "start": {
+        "content": "$2",
+        "example": "0:43"
+      },
+      "end": {
+        "content": "$3",
+        "example": "0:50"
+      }
+    }
+  },
+  "removeClip": {
+    "message": "클립 $NUMBER$ 삭제",
+    "description": "Tooltip and label of the ✕ button that removes one clip from that list.",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "badgeLabelMulti": {
+    "message": "클립 $NUMBER$/$COUNT$: $RANGE$",
+    "description": "Label on the video player while a link with several clips plays, e.g. \"Clip 2 of 3: 1:23 – 2:00\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      },
+      "count": {
+        "content": "$2",
+        "example": "3"
+      },
+      "range": {
+        "content": "$3",
+        "example": "1:23 – 2:00"
+      }
+    }
   }
 }

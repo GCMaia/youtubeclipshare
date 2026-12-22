@@ -11,7 +11,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "رابط المقطع هذا غير مكتمل أو تالف. اطلب رابطًا جديدًا من الشخص الذي أرسله.",
     "siteCantEmbed": "لا يمكن تشغيل هذا الفيديو هنا.",
     "siteGetExtension": "شارك مقاطعك الخاصة باستخدام إضافة YouClip",
-    "siteBuyPizza": "اشترِ لي بيتزا"
+    "siteBuyPizza": "اشترِ لي بيتزا",
+    "badgeLabelMulti": "المقطع $1 من $2: $3",
+    "nextClip": "المقطع التالي",
+    "previousClip": "المقطع السابق"
   },
   "de": {
     "lang": "de",
@@ -24,7 +27,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Dieser Clip-Link ist unvollständig oder fehlerhaft. Bitte die Person, die ihn geschickt hat, um einen neuen.",
     "siteCantEmbed": "Dieses Video kann hier nicht abgespielt werden.",
     "siteGetExtension": "Teile eigene Clips mit der YouClip-Erweiterung",
-    "siteBuyPizza": "Spendier mir eine Pizza"
+    "siteBuyPizza": "Spendier mir eine Pizza",
+    "badgeLabelMulti": "Clip $1 von $2: $3",
+    "nextClip": "Nächster Clip",
+    "previousClip": "Vorheriger Clip"
   },
   "en": {
     "lang": "en",
@@ -37,7 +43,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "This clip link is incomplete or broken. Ask the person who sent it for a new one.",
     "siteCantEmbed": "This video can’t be played here.",
     "siteGetExtension": "Share your own clips with the YouClip extension",
-    "siteBuyPizza": "Buy me a pizza"
+    "siteBuyPizza": "Buy me a pizza",
+    "badgeLabelMulti": "Clip $1 of $2: $3",
+    "nextClip": "Next clip",
+    "previousClip": "Previous clip"
   },
   "es": {
     "lang": "es",
@@ -50,7 +59,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Este enlace de clip está incompleto o dañado. Pide uno nuevo a quien te lo envió.",
     "siteCantEmbed": "Este video no se puede reproducir aquí.",
     "siteGetExtension": "Comparte tus propios clips con la extensión YouClip",
-    "siteBuyPizza": "Invítame a una pizza"
+    "siteBuyPizza": "Invítame a una pizza",
+    "badgeLabelMulti": "Clip $1 de $2: $3",
+    "nextClip": "Siguiente clip",
+    "previousClip": "Clip anterior"
   },
   "fr": {
     "lang": "fr",
@@ -63,7 +75,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Ce lien d’extrait est incomplet ou endommagé. Demandez-en un nouveau à la personne qui vous l’a envoyé.",
     "siteCantEmbed": "Cette vidéo ne peut pas être lue ici.",
     "siteGetExtension": "Partagez vos propres extraits avec l’extension YouClip",
-    "siteBuyPizza": "Offrez-moi une pizza"
+    "siteBuyPizza": "Offrez-moi une pizza",
+    "badgeLabelMulti": "Extrait $1 sur $2 : $3",
+    "nextClip": "Extrait suivant",
+    "previousClip": "Extrait précédent"
   },
   "hi": {
     "lang": "hi",
@@ -76,7 +91,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "यह क्लिप लिंक अधूरा या खराब है। भेजने वाले से नया लिंक मांगें।",
     "siteCantEmbed": "यह वीडियो यहां नहीं चलाया जा सकता।",
     "siteGetExtension": "YouClip एक्सटेंशन से अपनी क्लिप शेयर करें",
-    "siteBuyPizza": "मुझे एक पिज़्ज़ा खिलाएँ"
+    "siteBuyPizza": "मुझे एक पिज़्ज़ा खिलाएँ",
+    "badgeLabelMulti": "$2 में से क्लिप $1: $3",
+    "nextClip": "अगली क्लिप",
+    "previousClip": "पिछली क्लिप"
   },
   "id": {
     "lang": "id",
@@ -89,7 +107,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Link klip ini tidak lengkap atau rusak. Minta link baru kepada pengirimnya.",
     "siteCantEmbed": "Video ini tidak dapat diputar di sini.",
     "siteGetExtension": "Bagikan klip Anda sendiri dengan ekstensi YouClip",
-    "siteBuyPizza": "Traktir saya pizza"
+    "siteBuyPizza": "Traktir saya pizza",
+    "badgeLabelMulti": "Klip $1 dari $2: $3",
+    "nextClip": "Klip berikutnya",
+    "previousClip": "Klip sebelumnya"
   },
   "it": {
     "lang": "it",
@@ -102,7 +123,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Questo link della clip è incompleto o danneggiato. Chiedine uno nuovo a chi te l’ha inviato.",
     "siteCantEmbed": "Questo video non può essere riprodotto qui.",
     "siteGetExtension": "Condividi le tue clip con l’estensione YouClip",
-    "siteBuyPizza": "Offrimi una pizza"
+    "siteBuyPizza": "Offrimi una pizza",
+    "badgeLabelMulti": "Clip $1 di $2: $3",
+    "nextClip": "Clip successiva",
+    "previousClip": "Clip precedente"
   },
   "ja": {
     "lang": "ja",
@@ -115,7 +139,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "このクリップのリンクは不完全か壊れています。送信者に新しいリンクを依頼してください。",
     "siteCantEmbed": "この動画はここでは再生できません。",
     "siteGetExtension": "YouClip 拡張機能で、自分のクリップを共有できます",
-    "siteBuyPizza": "ピザをおごる"
+    "siteBuyPizza": "ピザをおごる",
+    "badgeLabelMulti": "クリップ $1/$2: $3",
+    "nextClip": "次のクリップ",
+    "previousClip": "前のクリップ"
   },
   "ko": {
     "lang": "ko",
@@ -128,7 +155,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "이 클립 링크가 불완전하거나 손상되었습니다. 보낸 사람에게 새 링크를 요청하세요.",
     "siteCantEmbed": "이 동영상은 여기에서 재생할 수 없습니다.",
     "siteGetExtension": "YouClip 확장 프로그램으로 나만의 클립을 공유하세요",
-    "siteBuyPizza": "피자 사 주기"
+    "siteBuyPizza": "피자 사 주기",
+    "badgeLabelMulti": "클립 $1/$2: $3",
+    "nextClip": "다음 클립",
+    "previousClip": "이전 클립"
   },
   "nl": {
     "lang": "nl",
@@ -141,7 +171,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Deze cliplink is onvolledig of beschadigd. Vraag de afzender om een nieuwe.",
     "siteCantEmbed": "Deze video kan hier niet worden afgespeeld.",
     "siteGetExtension": "Deel je eigen clips met de YouClip-extensie",
-    "siteBuyPizza": "Trakteer me op een pizza"
+    "siteBuyPizza": "Trakteer me op een pizza",
+    "badgeLabelMulti": "Clip $1 van $2: $3",
+    "nextClip": "Volgende clip",
+    "previousClip": "Vorige clip"
   },
   "pl": {
     "lang": "pl",
@@ -154,7 +187,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Ten link do klipu jest niekompletny lub uszkodzony. Poproś nadawcę o nowy.",
     "siteCantEmbed": "Tego filmu nie można tu odtworzyć.",
     "siteGetExtension": "Udostępniaj własne klipy dzięki rozszerzeniu YouClip",
-    "siteBuyPizza": "Postaw mi pizzę"
+    "siteBuyPizza": "Postaw mi pizzę",
+    "badgeLabelMulti": "Klip $1 z $2: $3",
+    "nextClip": "Następny klip",
+    "previousClip": "Poprzedni klip"
   },
   "pt_BR": {
     "lang": "pt-BR",
@@ -167,7 +203,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Este link de clipe está incompleto ou quebrado. Peça um novo para quem enviou.",
     "siteCantEmbed": "Este vídeo não pode ser reproduzido aqui.",
     "siteGetExtension": "Compartilhe seus próprios clipes com a extensão YouClip",
-    "siteBuyPizza": "Me pague uma pizza"
+    "siteBuyPizza": "Me pague uma pizza",
+    "badgeLabelMulti": "Clipe $1 de $2: $3",
+    "nextClip": "Próximo clipe",
+    "previousClip": "Clipe anterior"
   },
   "pt_PT": {
     "lang": "pt-PT",
@@ -180,7 +219,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Este link de clip está incompleto ou danificado. Peça um novo a quem o enviou.",
     "siteCantEmbed": "Este vídeo não pode ser reproduzido aqui.",
     "siteGetExtension": "Partilhe os seus próprios clips com a extensão YouClip",
-    "siteBuyPizza": "Ofereça-me uma pizza"
+    "siteBuyPizza": "Ofereça-me uma pizza",
+    "badgeLabelMulti": "Clip $1 de $2: $3",
+    "nextClip": "Clip seguinte",
+    "previousClip": "Clip anterior"
   },
   "ru": {
     "lang": "ru",
@@ -193,7 +235,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Эта ссылка на фрагмент неполная или повреждена. Попросите отправителя прислать новую.",
     "siteCantEmbed": "Это видео нельзя воспроизвести здесь.",
     "siteGetExtension": "Делитесь своими фрагментами с помощью расширения YouClip",
-    "siteBuyPizza": "Угостите меня пиццей"
+    "siteBuyPizza": "Угостите меня пиццей",
+    "badgeLabelMulti": "Фрагмент $1 из $2: $3",
+    "nextClip": "Следующий фрагмент",
+    "previousClip": "Предыдущий фрагмент"
   },
   "tr": {
     "lang": "tr",
@@ -206,7 +251,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Bu klip bağlantısı eksik veya bozuk. Gönderen kişiden yenisini isteyin.",
     "siteCantEmbed": "Bu video burada oynatılamıyor.",
     "siteGetExtension": "YouClip uzantısıyla kendi kliplerinizi paylaşın",
-    "siteBuyPizza": "Bana bir pizza ısmarlayın"
+    "siteBuyPizza": "Bana bir pizza ısmarlayın",
+    "badgeLabelMulti": "Klip $1/$2: $3",
+    "nextClip": "Sonraki klip",
+    "previousClip": "Önceki klip"
   },
   "uk": {
     "lang": "uk",
@@ -219,7 +267,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "Це посилання на фрагмент неповне або пошкоджене. Попросіть відправника надіслати нове.",
     "siteCantEmbed": "Це відео не можна відтворити тут.",
     "siteGetExtension": "Діліться власними фрагментами за допомогою розширення YouClip",
-    "siteBuyPizza": "Пригостіть мене піцою"
+    "siteBuyPizza": "Пригостіть мене піцою",
+    "badgeLabelMulti": "Фрагмент $1 з $2: $3",
+    "nextClip": "Наступний фрагмент",
+    "previousClip": "Попередній фрагмент"
   },
   "zh_CN": {
     "lang": "zh-CN",
@@ -232,7 +283,10 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "此片段链接不完整或已损坏。请向发送者索取新链接。",
     "siteCantEmbed": "此视频无法在这里播放。",
     "siteGetExtension": "使用 YouClip 扩展程序分享你自己的片段",
-    "siteBuyPizza": "请我吃披萨"
+    "siteBuyPizza": "请我吃披萨",
+    "badgeLabelMulti": "片段 $1/$2：$3",
+    "nextClip": "下一个片段",
+    "previousClip": "上一个片段"
   },
   "zh_TW": {
     "lang": "zh-TW",
@@ -245,6 +299,9 @@ window.YOUCLIP_STRINGS = {
     "siteInvalidLink": "這個片段連結不完整或已損壞。請向傳送者索取新的連結。",
     "siteCantEmbed": "這部影片無法在這裡播放。",
     "siteGetExtension": "使用 YouClip 擴充功能分享你自己的片段",
-    "siteBuyPizza": "請我吃披薩"
+    "siteBuyPizza": "請我吃披薩",
+    "badgeLabelMulti": "片段 $1/$2：$3",
+    "nextClip": "下一個片段",
+    "previousClip": "上一個片段"
   }
 };

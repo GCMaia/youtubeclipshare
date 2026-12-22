@@ -1,8 +1,9 @@
 /*
  * YouClip for YouTube — content script (runs on www.youtube.com).
  *
- * 1. Viewer side: when the URL is a clip link (…&t=83s&end=120), make sure playback
- *    starts at `t` and pause the video when it reaches `end`.
+ * 1. Viewer side: when the URL is a clip link (…&t=83s&end=120[&more=150-160…]), make sure
+ *    playback starts at `t`, jump to each further clip when one ends, and pause the video at
+ *    the end of the last one.
  * 2. Sharer side: add a "Clip" button left of the Like button (and, in fullscreen, to the
  *    buttons YouTube shows inside the player). It opens a pop-over where the user picks
  *    start/end times, optionally a clip title, and copies the clip link.
@@ -90,7 +91,10 @@
 
   // ------------------------------------------------------------------ viewer side
 
-  let clip = null; // { videoId, start, end, armed, ended, startApplied, preview }
+  // The link being played: its clips (one or more), which one is playing now (index), whether
+  // playback stops at that clip's end (armed), whether the last one has ended, and so on.
+  let clip = null; // { videoId, clips: [{ start, end }…], index, armed, ended, startApplied, preview, jump }
+  const cur = () => clip.clips[clip.index];
   let pendingClip = null; // clip link clicked inside YouTube, waiting for the in-app navigation
   let lastHref = '';
   let ignoreSeeksUntil = 0;
@@ -100,8 +104,8 @@
   let previewReturn = null; // { time, paused } before Preview started, for "Cancel preview"
   let onClipChanged = () => {}; // set by the picker below, so it can show/hide "Cancel preview"
 
-  function activateClip({ videoId, start, end }, { startApplied = false, preview = false } = {}) {
-    clip = { videoId, start, end, armed: true, ended: false, startApplied, preview };
+  function activateClip({ videoId, clips }, { startApplied = false, preview = false } = {}) {
+    clip = { videoId, clips, index: 0, armed: true, ended: false, startApplied, preview, jump: null };
     if (!preview) previewReturn = null;
     stopWatchLoop();
     removeOverlay();
@@ -132,7 +136,7 @@
 
     if (fromUrl) {
       // YouTube may tidy the URL after load; keep the running clip if it's the same one.
-      if (!clip || clip.videoId !== fromUrl.videoId || clip.end !== fromUrl.end) activateClip(fromUrl);
+      if (!clip || clip.videoId !== fromUrl.videoId || clip.clips[0].end !== fromUrl.clips[0].end) activateClip(fromUrl);
     } else if (pending && pending.videoId === videoId && Date.now() - pending.at < 15000) {
       activateClip(pending);
     } else if (clip && clip.videoId !== videoId) {
@@ -151,7 +155,13 @@
 
   function checkClipEnd(video) {
     if (!clip || !clip.armed || !clip.startApplied || !clipAppliesTo(video)) return;
-    if (video.currentTime < clip.end) return;
+    if (clip.jump) {
+      // Just went to a clip's start: the video may still report the old time for a moment.
+      if (Math.abs(video.currentTime - clip.jump.to) > 1 && performance.now() < clip.jump.until) return;
+      clip.jump = null;
+    }
+    if (video.currentTime < cur().end) return;
+    // Every clip stops at its end; the end card offers the next one (or "Keep watching" after the last).
     clip.armed = false;
     clip.ended = true;
     stopWatchLoop();
@@ -176,13 +186,34 @@
     rafId = 0;
   }
 
-  function replayClip(video) {
-    if (!clip) return;
+  /** Plays clip `i` of the link from its start, stopping at its end. */
+  function playClipAt(video, i) {
+    clip.index = i;
     clip.armed = true;
     clip.ended = false;
+    clip.jump = { to: cur().start, until: performance.now() + 2000 };
     removeOverlay();
-    seekTo(video, clip.start);
+    seekTo(video, cur().start);
+    showBadge(video);
+    showMarkers(video);
     video.play().catch(() => {});
+  }
+
+  const hasNextClip = () => !!clip && clip.index < clip.clips.length - 1;
+
+  /** "Replay clip": the clip that just ended, again. */
+  function replayClip(video) {
+    if (clip) playClipAt(video, clip.index);
+  }
+
+  /** "Next clip": the link's next clip. */
+  function nextClip(video) {
+    if (hasNextClip()) playClipAt(video, clip.index + 1);
+  }
+
+  /** "Previous clip": the clip before the one that just ended. */
+  function previousClip(video) {
+    if (clip?.index > 0) playClipAt(video, clip.index - 1);
   }
 
   function onTimeUpdate(e) {
@@ -198,7 +229,7 @@
       // First real frame of the clip's video: YouTube normally honours `t`, but make sure.
       if (video.readyState < 1) return;
       clip.startApplied = true;
-      if (video.currentTime < clip.start - 1 || video.currentTime >= clip.end) seekTo(video, clip.start);
+      if (video.currentTime < cur().start - 1 || video.currentTime >= cur().end) seekTo(video, cur().start);
       return;
     }
     checkClipEnd(video);
@@ -207,9 +238,10 @@
   function onPlaying(e) {
     const video = e.target;
     if (!isMainVideo(video) || !clip) return;
-    if (clip.ended && video.currentTime >= clip.end - 0.5) {
-      // Pressed play after the clip ended: they want to keep watching.
-      deactivateClip();
+    if (clip.ended && video.currentTime >= cur().end - 0.5) {
+      // Pressed play after a clip ended: on to the next clip, or after the last one, keep watching.
+      if (hasNextClip()) nextClip(video);
+      else deactivateClip();
       return;
     }
     if (clip.armed) startWatchLoop(video);
@@ -225,15 +257,26 @@
     if (!isMainVideo(video) || !clip || !clip.startApplied || !clipAppliesTo(video)) return;
     if (performance.now() < ignoreSeeksUntil) return;
     const t = video.currentTime;
-    if (t > clip.end + 0.5) {
-      // Jumped past the clip on purpose: let them watch freely.
-      deactivateClip();
-    } else if (clip.ended && t < clip.end - 0.5) {
-      // Jumped back into the clip after it ended: stop at the end again.
+    const inside = clip.clips.findIndex((c) => t >= c.start - 0.5 && t < c.end - 0.5);
+    const rearm = () => {
       clip.ended = false;
       clip.armed = true;
+      clip.jump = null;
       removeOverlay();
+      showBadge(video);
+      showMarkers(video);
       if (!video.paused) startWatchLoop(video);
+    };
+    if (inside !== -1 && (inside !== clip.index || clip.ended)) {
+      // Jumped into another of the link's clips (or back into one after the end): go on from there.
+      clip.index = inside;
+      rearm();
+    } else if (inside === -1 && t > cur().end + 0.5) {
+      // Jumped past the clip on purpose: let them watch freely.
+      deactivateClip();
+    } else if (clip.ended && t < cur().end - 0.5) {
+      // Jumped back into a clip after it ended: stop at its end again.
+      rearm();
     }
   }
 
@@ -246,14 +289,22 @@
   function showBadge(video) {
     const player = playerOf(video);
     if (!player || !clip) return;
-    const key = `${clip.videoId}:${clip.start}:${clip.end}`;
+    const { start, end } = cur();
+    const count = clip.clips.length;
+    const key = `${clip.videoId}:${clip.index}/${count}:${start}:${end}`;
     if (badgeEl && badgeEl.parentElement === player && badgeEl.dataset.key === key) return;
     removeBadge();
     badgeEl = h(
       'div',
       { class: 'ytcs-badge', title: t('badgeTooltip') },
       scissorsIcon(16),
-      h('span', {}, t('badgeLabel', [rangeText(clip.start, clip.end)])),
+      h(
+        'span',
+        {},
+        count > 1
+          ? t('badgeLabelMulti', [String(clip.index + 1), String(count), rangeText(start, end)])
+          : t('badgeLabel', [rangeText(start, end)])
+      ),
       h(
         'button',
         {
@@ -285,29 +336,38 @@
       'div',
       { class: 'ytcs-end-card', role: 'dialog', 'aria-label': t('clipEnded') },
       h('div', { class: 'ytcs-end-title' }, t('clipEnded')),
-      h('div', { class: 'ytcs-end-range', dir: 'ltr' }, rangeText(clip.start, clip.end)),
-      h(
-        'div',
-        { class: 'ytcs-end-actions' },
-        h('button', { class: 'ytcs-btn ytcs-btn-primary', type: 'button', onclick: () => replayClip(video) }, t('replayClip')),
-        h(
-          'button',
-          {
-            class: 'ytcs-btn',
-            type: 'button',
-            onclick: () => {
-              deactivateClip();
-              video.play().catch(() => {});
-            },
-          },
-          t('keepWatching')
-        )
-      )
+      // One clip: its range. Several: which one ended ("Clip 1 of 3: 0:43 – 0:50").
+      clip.clips.length > 1
+        ? h('div', { class: 'ytcs-end-range' }, t('badgeLabelMulti', [String(clip.index + 1), String(clip.clips.length), rangeText(cur().start, cur().end)]))
+        : h('div', { class: 'ytcs-end-range', dir: 'ltr' }, rangeText(cur().start, cur().end)),
+      endActions(video)
     );
     C.applyLocale(card);
     isolateFromPlayer(card);
     overlayEl = h('div', { class: 'ytcs-end-overlay' }, card);
     player.append(overlayEl);
+  }
+
+  /**
+   * The end card's buttons: Replay clip, then Previous clip (after any clip but the first), then
+   * Next clip before the last clip, or Keep watching after it. The main choice is highlighted:
+   * Next clip, or Replay clip at the end.
+   */
+  function endActions(video) {
+    const next = hasNextClip();
+    const button = (text, primary, onclick) =>
+      h('button', { class: primary ? 'ytcs-btn ytcs-btn-primary' : 'ytcs-btn', type: 'button', onclick }, text);
+    const keepWatching = () => {
+      deactivateClip();
+      video.play().catch(() => {});
+    };
+    return h(
+      'div',
+      { class: 'ytcs-end-actions' },
+      button(t('replayClip'), !next, () => replayClip(video)),
+      clip.index > 0 ? button(t('previousClip'), false, () => previousClip(video)) : null,
+      next ? button(t('nextClip'), true, () => nextClip(video)) : button(t('keepWatching'), false, keepWatching)
+    );
   }
 
   function removeOverlay() {
@@ -323,7 +383,8 @@
     const bar = playerOf(video)?.querySelector('.ytp-progress-bar');
     const duration = video.duration;
     if (!bar || !clip || !Number.isFinite(duration) || duration <= 0) return removeMarkers();
-    const key = `${clip.start}:${clip.end}:${duration}`;
+    const { start, end } = cur(); // dots for the clip playing now
+    const key = `${start}:${end}:${duration}`;
     if (markersEl && markersEl.parentElement === bar && markersEl.dataset.key === key) return;
 
     removeMarkers();
@@ -332,7 +393,7 @@
       el.style.left = `${Math.min(100, (time / duration) * 100)}%`;
       return el;
     };
-    markersEl = h('div', { class: 'ytcs-markers', 'aria-hidden': 'true' }, dot(clip.start), dot(clip.end));
+    markersEl = h('div', { class: 'ytcs-markers', 'aria-hidden': 'true' }, dot(start), dot(end));
     markersEl.dataset.key = key;
 
     // Sit just under YouTube's red current-time dot: same layer, earlier in the DOM.
@@ -423,18 +484,26 @@
     true
   );
 
-  /** Plays [start, end] of the current watch-page video with the clip behaviour applied. */
-  function previewClip(start, end) {
+  /** Plays clips [{ start, end }, …] of the current watch-page video one after the other, as the link would. */
+  function previewClip(clips) {
     const video = getPageVideo();
     const videoId = watchVideoId();
-    if (!video || !videoId || isAdPlaying(video)) return false;
+    if (!video || !videoId || isAdPlaying(video) || !clips.length) return false;
     // Remember where the video was, for "Cancel preview". Previewing again keeps the first spot.
     const returnTo = isPreviewing(videoId) && previewReturn ? previewReturn : { time: video.currentTime, paused: video.paused };
-    activateClip({ videoId, start, end }, { startApplied: true, preview: true });
+    activateClip({ videoId, clips }, { startApplied: true, preview: true });
     previewReturn = returnTo;
-    seekTo(video, start);
+    seekTo(video, clips[0].start);
     video.play().catch(() => {});
     return true;
+  }
+
+  /** Clips sent by the popup, kept only if they look right: [{ start, end }, …], at most `max`. */
+  function validClips(list, max = C.MAX_CLIPS) {
+    return (Array.isArray(list) ? list : [])
+      .filter((c) => Number.isFinite(c?.start) && Number.isFinite(c?.end) && c.start >= 0 && c.end > c.start)
+      .slice(0, max)
+      .map(({ start, end }) => ({ start, end }));
   }
 
   /** Stops a preview and puts the video back where it was before Preview was pressed. */
@@ -499,28 +568,32 @@
     if (area === 'sync' && changes.linkType) onLinkTypeChanged(changes.linkType.newValue);
   });
 
-  // What the user typed, kept while the picker closes/reopens and shared with the
-  // toolbar popup. Raw strings: { videoId, start, end, title }.
+  // What the user typed, kept while the picker closes/reopens and shared with the toolbar
+  // popup: the times being edited and the title as raw strings, plus the clips already added
+  // with "Next clip" as numbers. { videoId, start, end, title, clips: [{ start, end }…] }.
   let draft = null;
 
-  function setDraft(videoId, start, end, title = '') {
-    draft = videoId ? { videoId, start, end, title: String(title ?? '') } : null;
+  function setDraft(videoId, start, end, title = '', clips = []) {
+    draft = videoId ? { videoId, start, end, title: String(title ?? ''), clips: validClips(clips, C.MAX_CLIPS - 1) } : null;
   }
 
   /**
-   * Initial picker values for a video, { start, end, title }:
-   * last draft > clip being watched > current time (and no title).
+   * Initial picker values for a video, { start, end, title, clips } (clips: those already added):
+   * last draft > clip being watched (its last clip to edit, the others added) > current time.
    */
   function initialRange(videoId, isCurrentVideo) {
-    if (draft && draft.videoId === videoId) return { start: draft.start, end: draft.end, title: draft.title };
+    if (draft && draft.videoId === videoId) {
+      return { start: draft.start, end: draft.end, title: draft.title, clips: draft.clips.slice() };
+    }
     if (clip && clip.videoId === videoId) {
-      return { start: C.formatTime(clip.start), end: C.formatTime(clip.end), title: '' };
+      const last = clip.clips[clip.clips.length - 1];
+      return { start: C.formatTime(last.start), end: C.formatTime(last.end), title: '', clips: clip.clips.slice(0, -1) };
     }
     const info = isCurrentVideo ? playbackInfo() : null;
     const start = info ? Math.floor(info.currentTime) : 0;
     let end = start + DEFAULT_CLIP_LENGTH;
     if (info?.duration) end = Math.min(end, Math.floor(info.duration));
-    return { start: C.formatTime(start), end: C.formatTime(end), title: '' };
+    return { start: C.formatTime(start), end: C.formatTime(end), title: '', clips: [] };
   }
 
   function nowTime(kind) {
@@ -578,11 +651,15 @@
     const nowButton = () => h('button', { class: 'ytcs-btn ytcs-btn-small', type: 'button', title: t('nowTooltip') }, t('now'));
     const startNow = nowButton();
     const endNow = nowButton();
-    const previewBtn = h('button', { class: 'ytcs-btn', type: 'button', title: t('previewTooltip') }, t('preview'));
+    const previewBtn = h('button', { class: 'ytcs-btn ytcs-btn-small', type: 'button', title: t('previewTooltip') }, t('preview'));
+    // Adds the clip being edited to the link and clears the times for another one.
+    const nextBtn = h('button', { class: 'ytcs-btn ytcs-btn-small', type: 'button', title: t('nextClipTooltip', [String(C.MAX_CLIPS)]) }, t('nextClip'));
+    // The clips already added, under the link: "Clip 1 - Start: 0:43 End: 0:50" ✕
+    const addedList = h('ol', { class: 'ytcs-clips' });
     // Only shown while a preview is running.
     const cancelPreviewBtn = h(
       'button',
-      { class: 'ytcs-btn', type: 'button', title: t('cancelPreviewTooltip'), hidden: true, onclick: cancelPreview },
+      { class: 'ytcs-btn ytcs-btn-small', type: 'button', title: t('cancelPreviewTooltip'), hidden: true, onclick: cancelPreview },
       t('cancelPreview')
     );
     const lengthEl = h('span', { class: 'ytcs-length' });
@@ -631,7 +708,7 @@
         { class: 'ytcs-row' },
         field(t('start'), startInput, startNow),
         field(t('end'), endInput, endNow),
-        h('div', { class: 'ytcs-preview-actions' }, previewBtn, cancelPreviewBtn)
+        h('div', { class: 'ytcs-preview-actions' }, previewBtn, nextBtn, cancelPreviewBtn)
       ),
       h(
         'div',
@@ -642,13 +719,42 @@
       ),
       titleField,
       h('div', { class: 'ytcs-link-row' }, linkInput, copyBtn),
+      addedList,
       errorEl,
       hintEl
     );
     C.applyLocale(root);
     isolateFromPlayer(root); // in fullscreen it sits inside the player: clicks must not pause the video
 
-    const state = { videoId: null, link: '' };
+    // added: the clips added with "Next clip"; clips: everything in the link (for Preview).
+    const state = { videoId: null, link: '', added: [], clips: [] };
+
+    function showAdded() {
+      addedList.replaceChildren(
+        ...state.added.map((c, i) => {
+          const remove = t('removeClip', [String(i + 1)]);
+          return h(
+            'li',
+            { class: 'ytcs-clip-item' },
+            h('span', {}, t('clipListItem', [String(i + 1), C.formatTime(c.start), C.formatTime(c.end)])),
+            h(
+              'button',
+              {
+                class: 'ytcs-clip-remove',
+                type: 'button',
+                title: remove,
+                'aria-label': remove,
+                onclick: () => {
+                  state.added.splice(i, 1);
+                  onEdited();
+                },
+              },
+              '✕'
+            )
+          );
+        })
+      );
+    }
 
     /** Fills the picker in for the video on the page (called each time it opens). */
     function refresh() {
@@ -660,6 +766,7 @@
       startInput.value = range.start;
       endInput.value = range.end;
       titleInput.value = range.title;
+      state.added = range.clips;
       update();
     }
 
@@ -668,15 +775,19 @@
       const start = C.parseTime(startInput.value);
       const end = C.parseTime(endInput.value);
       const duration = playbackInfo()?.duration ?? 0;
-      const error = C.validateClip(start, end, duration);
+      const { clips, error, blank } = C.pickerClips(state.added, startInput.value, endInput.value, duration);
+      const emptyIsFine = blank && state.added.length > 0;
 
-      startInput.classList.toggle('ytcs-invalid', start == null);
-      endInput.classList.toggle('ytcs-invalid', end == null || (start != null && end <= start));
+      startInput.classList.toggle('ytcs-invalid', !emptyIsFine && start == null);
+      endInput.classList.toggle('ytcs-invalid', !emptyIsFine && (end == null || (start != null && end <= start)));
       errorEl.textContent = error ? t(error.key, error.subs) : '';
-      state.link = error ? '' : C.buildClipLink(linkType, state.videoId, start, end, titleInput.value);
+      state.clips = clips;
+      state.link = error ? '' : C.buildClipLink(linkType, state.videoId, clips, titleInput.value);
       linkInput.value = state.link;
-      lengthEl.textContent = error ? '' : t('clipLength', [C.formatTime(end - start)]);
+      lengthEl.textContent = error ? '' : t('clipLength', [C.formatTime(C.totalLength(clips))]);
       copyBtn.disabled = previewBtn.disabled = !!error;
+      nextBtn.disabled = !!error || blank || state.added.length >= C.MAX_CLIPS - 1;
+      showAdded();
       cancelPreviewBtn.hidden = !isPreviewing(state.videoId);
       for (const [type, button] of Object.entries(typeButtons)) button.setAttribute('aria-pressed', String(type === linkType));
       titleField.hidden = linkType === 'youtube';
@@ -684,7 +795,7 @@
     }
 
     function onEdited() {
-      setDraft(state.videoId, startInput.value, endInput.value, titleInput.value);
+      setDraft(state.videoId, startInput.value, endInput.value, titleInput.value, state.added);
       update();
     }
 
@@ -727,9 +838,16 @@
       onEdited();
     });
     previewBtn.addEventListener('click', () => {
-      const start = C.parseTime(startInput.value);
-      const end = C.parseTime(endInput.value);
-      if (start != null && end != null && end > start) previewClip(start, end);
+      update();
+      if (state.clips.length) previewClip(state.clips);
+    });
+    nextBtn.addEventListener('click', () => {
+      update();
+      if (nextBtn.disabled) return;
+      state.added = state.clips.slice(); // the clip being edited joins the list
+      startInput.value = endInput.value = '';
+      onEdited();
+      startInput.focus();
     });
 
     let copiedTimer = 0;
@@ -1013,11 +1131,11 @@
         sendResponse({ ok: cancelPreview() });
         break;
       case 'ytcs:setDraft':
-        if (msg.videoId && msg.videoId === watchVideoId()) setDraft(msg.videoId, msg.start, msg.end, msg.title);
+        if (msg.videoId && msg.videoId === watchVideoId()) setDraft(msg.videoId, msg.start, msg.end, msg.title, msg.clips);
         sendResponse({ ok: true });
         break;
       case 'ytcs:preview':
-        sendResponse({ ok: previewClip(msg.start, msg.end) });
+        sendResponse({ ok: previewClip(validClips(msg.clips)) });
         break;
     }
   });

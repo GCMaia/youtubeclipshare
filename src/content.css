@@ -269,9 +269,12 @@ html[dark] .ytcs-picker.ytcs-docked,
   width: 88px;
 }
 
+/* Small buttons like "Now", centred on the time fields' height so they all line up. */
 .ytcs-preview-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
+  min-height: 36px;
   gap: 8px;
 }
 
@@ -335,6 +338,49 @@ html[dark] .ytcs-picker.ytcs-docked,
   flex: 1;
   min-width: 0;
   font-size: 13px;
+}
+
+/* Clips already added to the link with "Next clip", under the link. */
+.ytcs-clips {
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ytcs-clips:empty {
+  display: none;
+}
+
+.ytcs-clip-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  color: var(--ytcs-text-muted);
+  font-size: 13px;
+}
+
+.ytcs-clip-item > span {
+  flex: 1;
+}
+
+.ytcs-clip-remove {
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--ytcs-text-muted);
+  font-size: 12px;
+  line-height: 28px;
+  cursor: pointer;
+}
+
+.ytcs-clip-remove:hover {
+  background: var(--ytcs-chip);
+  color: var(--ytcs-text);
 }
 
 .ytcs-error {

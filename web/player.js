@@ -1,12 +1,14 @@
 /*
  * YouClip web player (youclip.ca): plays just the shared part of a YouTube video, for anyone
  * and on any device, without the extension.
- * Link format: /watch/<video id>?start=<s>&end=<s>[&title=<clip title>]
+ * Link format: /watch/<video id>?start=<s>&end=<s>[&more=<s>-<s>…][&title=<clip title>]
  * (on youclip.ca, worker/index.mjs answers every /watch/… address with this page).
+ * A link can hold several clips of the video (`more`): each stops at its end, with a
+ * "Next clip" button for the next one.
  *
- * Under the video: a progress bar with grey dots at the clip's start and end, the clip's
- * range and length, the clip title (when the link has one), the video's own name, and a
- * link to the clip on YouTube.
+ * Under the video: a progress bar with grey dots at each clip's start and end, the range of
+ * the clip playing (and which one it is, with several) and how long they all last, the clip
+ * title (when the link has one), the video's own name, and a link to the clip on YouTube.
  *
  * It uses YouTube's official IFrame Player API with the privacy-enhanced
  * youtube-nocookie.com player. The clip lives entirely in the link, so nothing is stored.
@@ -48,10 +50,23 @@
     return;
   }
 
-  const youtubeUrl = C.buildClipUrl(clip.videoId, clip.start, clip.end);
-  const range = `${C.formatTime(clip.start)} – ${C.formatTime(clip.end)}`;
-  $('clip-label').textContent = t('badgeLabel', [range]);
-  $('clip-length').textContent = t('clipLength', [C.formatTime(clip.end - clip.start)]);
+  const { clips } = clip;
+  let index = 0; // the clip playing now
+  // Whether that clip has started playing. YouTube can report "ended" again just after the next
+  // clip is loaded; only an end after the clip has played counts.
+  let started = false;
+  const lastEnd = Math.max(...clips.map((c) => c.end));
+  const rangeOf = (c) => `${C.formatTime(c.start)} – ${C.formatTime(c.end)}`;
+  const youtubeUrl = C.buildClipUrl(clip.videoId, clips);
+
+  function showLabel() {
+    $('clip-label').textContent =
+      clips.length > 1
+        ? t('badgeLabelMulti', [String(index + 1), String(clips.length), rangeOf(clips[index])])
+        : t('badgeLabel', [rangeOf(clips[0])]);
+  }
+  showLabel();
+  $('clip-length').textContent = t('clipLength', [C.formatTime(C.totalLength(clips))]);
   $('yt-link').href = youtubeUrl;
   $('yt-link').textContent = t('watchOnYouTube');
 
@@ -87,20 +102,41 @@
     return b;
   }
 
-  function replay() {
+  /** Plays clip `i` (from `from`, by default its start) up to its end. */
+  function playClip(i, from = clips[i].start) {
+    index = i;
+    started = false;
     clipMode = true;
+    showLabel();
     hideOverlay();
-    player.loadVideoById({ videoId: clip.videoId, startSeconds: clip.start, endSeconds: clip.end });
+    player.loadVideoById({ videoId: clip.videoId, startSeconds: from, endSeconds: clips[i].end });
   }
+
+  const replay = () => playClip(index); // the clip that just ended, again
+  const next = () => playClip(index + 1);
+  const previous = () => playClip(index - 1);
 
   function keepWatching() {
     clipMode = false;
     hideOverlay();
-    player.loadVideoById({ videoId: clip.videoId, startSeconds: clip.end });
+    player.loadVideoById({ videoId: clip.videoId, startSeconds: clips[index].end });
   }
 
+  /**
+   * The end card: Replay clip, then Previous clip (after any clip but the first), then Next clip
+   * before the last clip, or Keep watching after it. The main choice is highlighted: Next clip,
+   * or Replay clip at the end.
+   */
   function showClipEnded() {
-    showOverlay(t('clipEnded'), range, [button(t('replayClip'), true, replay), button(t('keepWatching'), false, keepWatching)]);
+    // One clip: its range. Several: which one ended ("Clip 1 of 3: 0:43 – 0:50").
+    const detail = clips.length > 1 ? t('badgeLabelMulti', [String(index + 1), String(clips.length), rangeOf(clips[index])]) : rangeOf(clips[0]);
+    const hasNext = index < clips.length - 1;
+    const buttons = [
+      button(t('replayClip'), !hasNext, replay),
+      index > 0 ? button(t('previousClip'), false, previous) : null,
+      hasNext ? button(t('nextClip'), true, next) : button(t('keepWatching'), false, keepWatching),
+    ];
+    showOverlay(t('clipEnded'), detail, buttons.filter(Boolean));
   }
 
   /** The video's own name, from YouTube's player, under the clip title. */
@@ -111,22 +147,27 @@
     if (!clip.title) document.title = `${title} · YouClip`;
   }
 
-  // ------------------------------------------- progress bar with the clip's grey dots
+  // ------------------------------------------- progress bar with the clips' grey dots
   const bar = {
     root: $('timeline'),
     track: $('timeline-track'),
-    clip: $('timeline-clip'),
     played: $('timeline-played'),
     head: $('timeline-head'),
-    start: $('marker-start'),
-    end: $('marker-end'),
   };
+  // Each clip's stretch of the bar (under the played part) and its two dots (above it).
+  const marks = clips.map(() => {
+    const mark = { span: el('div', 'timeline-clip'), start: el('span', 'timeline-marker'), end: el('span', 'timeline-marker') };
+    bar.track.insertBefore(mark.span, bar.played);
+    bar.track.insertBefore(mark.start, bar.head);
+    bar.track.insertBefore(mark.end, bar.head);
+    return mark;
+  });
   let playerFailed = false;
 
   /** The video's length in seconds, or 0 while it's unknown (or while something shorter, like an ad, plays). */
   function videoLength() {
     const length = playerFailed ? 0 : Number(player?.getDuration?.()) || 0;
-    return length >= clip.end - 1 ? length : 0;
+    return length >= lastEnd - 1 ? length : 0;
   }
 
   function drawTimeline() {
@@ -135,22 +176,32 @@
     if (length) {
       const at = (seconds) => `${Math.min(100, Math.max(0, (seconds / length) * 100))}%`;
       const now = Number(player.getCurrentTime?.()) || 0;
-      bar.start.style.left = bar.clip.style.left = at(clip.start);
-      bar.end.style.left = at(clip.end);
-      bar.clip.style.width = at(clip.end - clip.start);
+      clips.forEach((c, i) => {
+        marks[i].start.style.left = marks[i].span.style.left = at(c.start);
+        marks[i].end.style.left = at(c.end);
+        marks[i].span.style.width = at(c.end - c.start);
+      });
       bar.played.style.width = bar.head.style.left = at(now);
     }
     requestAnimationFrame(drawTimeline);
   }
 
-  /** Jumps to a moment. Up to the clip's end it's still the clip; past it, the video just plays on. */
+  /**
+   * Jumps to a moment. Inside one of the clips, that clip plays from there to its end. Before
+   * the clip playing now it's still that clip; past it (and outside the clips), the video just
+   * plays on.
+   */
   function jumpTo(seconds) {
     hideOverlay();
-    if (clipMode && seconds >= clip.end) {
+    const ended = player.getPlayerState() === window.YT.PlayerState.ENDED;
+    const inside = clips.findIndex((c) => seconds >= c.start && seconds < c.end);
+    if (clipMode && inside !== -1 && (inside !== index || ended)) {
+      playClip(inside, seconds);
+    } else if (clipMode && inside === -1 && seconds >= clips[index].end) {
       clipMode = false;
       player.loadVideoById({ videoId: clip.videoId, startSeconds: seconds });
-    } else if (clipMode && player.getPlayerState() === window.YT.PlayerState.ENDED) {
-      player.loadVideoById({ videoId: clip.videoId, startSeconds: seconds, endSeconds: clip.end });
+    } else if (clipMode && ended) {
+      playClip(index, seconds);
     } else {
       player.seekTo(seconds, true);
       player.playVideo();
@@ -171,8 +222,8 @@
       width: '100%',
       height: '100%',
       playerVars: {
-        start: clip.start,
-        end: clip.end,
+        start: clips[0].start,
+        end: clips[0].end,
         autoplay: 1,
         playsinline: 1,
         rel: 0,
@@ -186,9 +237,11 @@
         onStateChange(e) {
           const { PLAYING, ENDED } = window.YT.PlayerState;
           if (e.data === PLAYING) {
+            started = true;
             hideOverlay();
             showTitle();
-          } else if (e.data === ENDED && clipMode) {
+          } else if (e.data === ENDED && clipMode && started) {
+            // The end of a clip: the end card, with "Next clip" until the last one.
             showClipEnded();
           }
         },

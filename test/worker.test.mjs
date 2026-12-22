@@ -56,6 +56,17 @@ test('YouTube didn’t answer: still a useful preview', () => {
   assert.equal(p2.pageTitle, 'YouTube clip 0:43 – 0:50 · YouClip');
 });
 
+test('a link with several clips', () => {
+  const clip = C.parseWebClipUrl(`${ORIGIN}/watch/${ID}?start=43&end=50&more=70-80&more=120-133`);
+  const p = clipPreview({ clip, origin: ORIGIN, video: VIDEO, thumbnail: HQ });
+  assert.equal(p.title, 'Never Gonna Give You Up');
+  assert.equal(p.description, '3 clips (0:30): 0:43 – 0:50, 1:10 – 1:20, 2:00 – 2:13 · Rick Astley');
+  assert.equal(p.url, `${ORIGIN}/watch/${ID}?start=43&end=50&more=70-80&more=120-133`);
+
+  const unknown = clipPreview({ clip, origin: ORIGIN, video: null, thumbnail: HQ });
+  assert.equal(unknown.title, '3 YouTube clips');
+});
+
 test('the preview link is the tidy version of the address', () => {
   const clip = C.parseWebClipUrl(`${ORIGIN}/watch/${ID}/?t=1m&end=90&title=%20a%0Ab%20&utm_source=x`);
   const p = clipPreview({ clip, origin: ORIGIN, video: VIDEO, thumbnail: HQ });

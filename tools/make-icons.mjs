@@ -1,6 +1,8 @@
-// Generates icons/icon{16,32,48,128}.png: a "[ ▶ ]" clip mark on an indigo tile, and
-// store/store-icon-128.png: the same at 96x96 with 16px of transparent space around it, as the
-// Chrome Web Store asks for its listing icon.
+// Generates icons/icon{16,32,48,128}.png: a "[ ▶ ]" clip mark on an indigo tile;
+// icons/dev/icon{16,32,48,128}.png: the same on a yellow tile, for the copy of the extension
+// loaded unpacked from this folder (manifest.json uses them; tools/package.mjs gives the store
+// the indigo ones); and store/store-icon-128.png: the indigo icon at 96x96 with 16px of
+// transparent space around it, as the Chrome Web Store asks for its listing icon.
 // Run with: node tools/make-icons.mjs   (no dependencies)
 import { deflateSync, crc32 } from 'node:zlib';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -9,9 +11,11 @@ const OUT_URL = new URL('../icons/', import.meta.url);
 const SIZES = [16, 32, 48, 128];
 const SAMPLES = 4; // supersampling per axis, for anti-aliasing
 
+// Tile gradient (top, bottom) and mark color.
+const INDIGO = { top: [0x63, 0x66, 0xf1], bottom: [0x43, 0x38, 0xca], mark: [0xff, 0xff, 0xff] };
+const YELLOW = { top: [0xfd, 0xe0, 0x47], bottom: [0xea, 0xb3, 0x08], mark: [0x1f, 0x1f, 0x1f] };
+
 // Shapes in a 128x128 design space.
-const TOP = [0x63, 0x66, 0xf1]; // gradient top
-const BOTTOM = [0x43, 0x38, 0xca]; // gradient bottom
 const rects = [
   [22, 34, 32, 94], [22, 34, 44, 44], [22, 84, 44, 94], // [
   [96, 34, 106, 94], [84, 34, 106, 44], [84, 84, 106, 94], // ]
@@ -30,17 +34,17 @@ function inTriangle(x, y, [a, b, c]) {
   return !((d1 < 0 || d2 < 0 || d3 < 0) && (d1 > 0 || d2 > 0 || d3 > 0));
 }
 
-function sample(x, y) {
+function sample(x, y, { top, bottom, mark }) {
   if (!inRoundRect(x, y, 4, 4, 124, 124, 28)) return null;
   if (rects.some(([x0, y0, x1, y1]) => x >= x0 && x <= x1 && y >= y0 && y <= y1) || inTriangle(x, y, triangle)) {
-    return [255, 255, 255];
+    return mark;
   }
   const t = (y - 4) / 120;
-  return TOP.map((c, i) => Math.round(c + (BOTTOM[i] - c) * t));
+  return top.map((c, i) => Math.round(c + (bottom[i] - c) * t));
 }
 
-/** Renders a size×size PNG, with `padding` transparent pixels around the artwork. */
-function render(size, padding = 0) {
+/** Renders a size×size PNG in the given colors, with `padding` transparent pixels around the artwork. */
+function render(size, colors, padding = 0) {
   const pixels = Buffer.alloc(size * size * 4);
   const scale = 128 / (size - 2 * padding);
   for (let py = 0; py < size; py++) {
@@ -48,7 +52,7 @@ function render(size, padding = 0) {
       let r = 0, g = 0, b = 0, covered = 0;
       for (let sy = 0; sy < SAMPLES; sy++) {
         for (let sx = 0; sx < SAMPLES; sx++) {
-          const color = sample((px - padding + (sx + 0.5) / SAMPLES) * scale, (py - padding + (sy + 0.5) / SAMPLES) * scale);
+          const color = sample((px - padding + (sx + 0.5) / SAMPLES) * scale, (py - padding + (sy + 0.5) / SAMPLES) * scale, colors);
           if (!color) continue;
           r += color[0]; g += color[1]; b += color[2]; covered++;
         }
@@ -92,11 +96,12 @@ function encodePng(width, height, rgba) {
   ]);
 }
 
-mkdirSync(OUT_URL, { recursive: true });
+mkdirSync(new URL('dev/', OUT_URL), { recursive: true });
 for (const size of SIZES) {
-  writeFileSync(new URL(`icon${size}.png`, OUT_URL), render(size));
-  console.log(`icons/icon${size}.png`);
+  writeFileSync(new URL(`icon${size}.png`, OUT_URL), render(size, INDIGO));
+  writeFileSync(new URL(`dev/icon${size}.png`, OUT_URL), render(size, YELLOW));
+  console.log(`icons/icon${size}.png, icons/dev/icon${size}.png`);
 }
 
-writeFileSync(new URL('../store/store-icon-128.png', import.meta.url), render(128, 16));
+writeFileSync(new URL('../store/store-icon-128.png', import.meta.url), render(128, INDIGO, 16));
 console.log('store/store-icon-128.png');

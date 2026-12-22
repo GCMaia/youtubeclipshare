@@ -181,5 +181,69 @@
   },
   "cancelPreviewTooltip": {
     "message": "停止预览并回到视频中原来的位置"
+  },
+  "nextClip": {
+    "message": "下一个片段",
+    "description": "Button next to Preview: adds the clip being edited to the link and clears the times for another clip. Also the button at the end of a clip that plays the link's next clip."
+  },
+  "previousClip": {
+    "message": "上一个片段",
+    "description": "Button at the end of a clip (not the first) in a link with several clips: plays the clip before it."
+  },
+  "nextClipTooltip": {
+    "message": "把这个片段加入链接，并开始下一个（最多 $MAX$ 个）",
+    "description": "Tooltip of the Next clip button.",
+    "placeholders": {
+      "max": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "clipListItem": {
+    "message": "片段 $NUMBER$ - 开始：$START$ 结束：$END$",
+    "description": "One clip already added to a link with several clips, listed under the link, e.g. \"Clip 1 - Start: 0:43 End: 0:50\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "1"
+      },
+      "start": {
+        "content": "$2",
+        "example": "0:43"
+      },
+      "end": {
+        "content": "$3",
+        "example": "0:50"
+      }
+    }
+  },
+  "removeClip": {
+    "message": "移除片段 $NUMBER$",
+    "description": "Tooltip and label of the ✕ button that removes one clip from that list.",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "badgeLabelMulti": {
+    "message": "片段 $NUMBER$/$COUNT$：$RANGE$",
+    "description": "Label on the video player while a link with several clips plays, e.g. \"Clip 2 of 3: 1:23 – 2:00\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      },
+      "count": {
+        "content": "$2",
+        "example": "3"
+      },
+      "range": {
+        "content": "$3",
+        "example": "1:23 – 2:00"
+      }
+    }
   }
 }

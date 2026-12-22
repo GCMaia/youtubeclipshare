@@ -1,5 +1,6 @@
 // Builds dist/youclip-<version>.zip for uploading to the Chrome Web Store.
-// Only the files the extension needs go in (no tests, tools or docs).
+// Only the files the extension needs go in (no tests, tools or docs), with the store's indigo
+// icons instead of the yellow ones manifest.json uses for testing (see below).
 // Run with: node tools/package.mjs   (no dependencies)
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -73,11 +74,23 @@ function zip(entries) {
   return Buffer.concat([...locals, centralBuf, end]);
 }
 
-const manifest = JSON.parse(readFileSync(join(ROOT, 'manifest.json'), 'utf8'));
-const entries = INCLUDE.flatMap((item) => [...walk(join(ROOT, item))]).map((file) => ({
-  name: relative(ROOT, file).split('\\').join('/'),
-  data: readFileSync(file),
-}));
+// manifest.json uses the yellow icons in icons/dev/, so the copy loaded unpacked from this folder
+// is easy to tell apart from the store version. The store gets the indigo icons in icons/.
+const DEV_ICONS = 'icons/dev/';
+const manifestText = readFileSync(join(ROOT, 'manifest.json'), 'utf8').split(DEV_ICONS).join('icons/');
+const manifest = JSON.parse(manifestText);
+const entries = INCLUDE.flatMap((item) => [...walk(join(ROOT, item))])
+  .map((file) => ({ name: relative(ROOT, file).split('\\').join('/'), data: readFileSync(file) }))
+  .filter(({ name }) => !name.startsWith(DEV_ICONS))
+  .map((entry) => (entry.name === 'manifest.json' ? { ...entry, data: Buffer.from(manifestText) } : entry));
+
+// Every icon the store manifest names must be one of the indigo icons in the zip.
+const iconPaths = [...Object.values(manifest.icons ?? {}), ...Object.values(manifest.action?.default_icon ?? {})];
+for (const path of iconPaths) {
+  if (path.startsWith(DEV_ICONS) || !entries.some((entry) => entry.name === path)) {
+    throw new Error(`manifest icon ${path} is not one of the store icons in the zip`);
+  }
+}
 
 const outDir = join(ROOT, 'dist');
 const outFile = join(outDir, `youclip-${manifest.version}.zip`);

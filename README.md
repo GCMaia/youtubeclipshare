@@ -17,6 +17,9 @@ To run the code in this folder instead, for example while changing it:
 3. Click **Load unpacked** and select this folder.
 4. Reload any YouTube tabs that were already open.
 
+This copy has a yellow icon, so you can tell it apart from the store version (indigo). The zip
+built for the store (see Publishing) gets the indigo icon.
+
 ## Share a clip
 
 Click the **Clip** button under a video, to the left of the Like button. The page switches to a
@@ -29,6 +32,12 @@ side column, the panel opens under the button instead. It contains:
 - **Now**: fills in the video's current time.
 - **Preview**: plays the clip, so you can check the cut. While a preview runs, a **Cancel preview**
   button appears. It stops the preview and puts the video back where it was, playing or paused.
+- **Next clip**: adds the clip to the link and clears Start / End for another one, up to 5 clips in
+  one link. The clips added so far are listed under the link ("Clip 1 - Start: 0:43 End: 0:50"),
+  each with a ✕ to remove it. The link holds the listed clips plus the one in Start / End, if both
+  times are filled in. Leave them empty to share just the listed clips. Viewers get the clips in the
+  order they were added, with a **Next clip** button at the end of each one. **Preview** plays them
+  the same way.
 - **Clip title** (optional): a name for the clip, up to 100 characters. It goes in "Link for everyone"
   links and shows on the clip's page above the video's own name. The field is hidden while
   **YouTube link** is selected, because YouTube links don't carry a title.
@@ -60,16 +69,26 @@ https://www.youtube.com/watch?v=VIDEO_ID&t=83s&end=120
 - **Without the extension**, the link still starts at 1:23, because `t` is YouTube's own start
   parameter. It plays on past the end, because nothing on the viewer's side reads `end`.
 
+A link with several clips keeps the first one in `t` and `end` and adds the others as `more=START-END`
+(in seconds), in order: `…&t=83s&end=120&more=300-315&more=40-52`. The badge reads
+"Clip 2 of 3: 5:00 – 5:15". Each clip pauses at its end and offers **Replay clip** (that clip again)
+and **Next clip**, plus **Previous clip** after any clip but the first. Pressing play also goes on to
+the next clip. The last clip offers **Keep watching** instead of **Next clip**. Seeking into another
+of the link's clips goes on from that clip.
+Without the extension, the link plays as if it were just its first clip.
+
 ## Links for everyone (web player)
 
 The picker can copy two kinds of link, and the extension remembers which one you chose last:
 
 - **Link for everyone** (the default): `https://youclip.ca/watch/VIDEO_ID?start=83&end=120`, plus
-  `&title=…` when the clip has a title. It opens a small dark page from `web/` that plays just the
-  clip with YouTube's embedded player. Under the video it shows the clip's range and length, the
-  clip title (if any), the video's name and a **Watch on YouTube** link. When the clip ends, it
-  shows **Replay clip** and **Keep watching**. It works in any browser and on phones, with no
-  extension.
+  `&more=START-END` for each further clip and `&title=…` when the clip has a title. It opens a small
+  dark page from `web/` that plays just the clip with YouTube's embedded player. Under the video it
+  shows the clip's range and length, the clip title (if any), the video's name and a **Watch on
+  YouTube** link. When the clip ends, it shows **Replay clip** and **Keep watching**. With several
+  clips it marks each one on the progress bar and shows which clip is playing ("Clip 2 of 3"), and
+  each clip ends with the same buttons as in the extension (**Next clip**, **Previous clip**). It
+  works in any browser and on phones, with no extension.
 - **YouTube link**: the youtube.com link described above.
 
 The address is `WEB_PLAYER_URL` in `src/clip-utils.js`. Setting it to `''` hides the switch, and
@@ -79,8 +98,9 @@ The clip is stored in the link itself, so there's no database, and links never e
 owners turned off embedding can't play on the page (it shows a "Watch on YouTube" button instead).
 
 **Link previews.** When a clip link is pasted in WhatsApp, Discord, iMessage, Slack, X and so on, the
-preview shows the clip title (or the video's name if there's none), the clip's range and length, the
-video's name and channel, and the video's thumbnail. Chat apps read this from tags in the page
+preview shows the clip title (or the video's name if there's none), the clip's range and length (with
+several clips, how many, their ranges and their total length), the video's name and channel, and the
+video's thumbnail. Chat apps read this from tags in the page
 without running its JavaScript, so `worker/index.mjs` fills them in on Cloudflare before the page is
 sent. It asks YouTube's public oEmbed endpoint for the video's title and checks whether the
 thumbnail exists in HD. It sends only the video ID, and both answers are cached for a day. The text
@@ -173,8 +193,8 @@ To try another language, start Chrome with a different language. On Windows:
 | `src/content.css` | Styles for the Clip button, the picker, and the in-player badge, overlay and dots. |
 | `popup/` | Toolbar popup. |
 | `_locales/` | Translations of all text, one folder per language. |
-| `tools/make-icons.mjs` | Regenerates `icons/*.png` (`node tools/make-icons.mjs`). |
-| `tools/package.mjs` | Builds the store upload zip into `dist/`. |
+| `tools/make-icons.mjs` | Regenerates the indigo icons in `icons/`, the yellow ones in `icons/dev/` (used by `manifest.json`, so a copy loaded unpacked stands out) and the store listing icon (`node tools/make-icons.mjs`). |
+| `tools/package.mjs` | Builds the store upload zip into `dist/`, with the indigo icons instead of the yellow ones. |
 | `tools/make-promo-tile.mjs` | Renders the store's promo tile from `store/promo-tile.html` (needs Edge or Chrome). |
 | `web/` | The web player for "Link for everyone" links: a static site to upload to any static host. `clip-utils.js`, `strings.js`, `privacy.html`, `releases.html` and the icons in it are generated. |
 | `tools/build-site.mjs` | Updates the generated files in `web/` (`node tools/build-site.mjs`). |

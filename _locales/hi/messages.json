@@ -181,5 +181,69 @@
   },
   "cancelPreviewTooltip": {
     "message": "झलक रोकें और वीडियो में वहीं लौटें जहां आप थे"
+  },
+  "nextClip": {
+    "message": "अगली क्लिप",
+    "description": "Button next to Preview: adds the clip being edited to the link and clears the times for another clip. Also the button at the end of a clip that plays the link's next clip."
+  },
+  "previousClip": {
+    "message": "पिछली क्लिप",
+    "description": "Button at the end of a clip (not the first) in a link with several clips: plays the clip before it."
+  },
+  "nextClipTooltip": {
+    "message": "इस क्लिप को लिंक में जोड़ें और अगली शुरू करें (ज़्यादा से ज़्यादा $MAX$ क्लिप)",
+    "description": "Tooltip of the Next clip button.",
+    "placeholders": {
+      "max": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "clipListItem": {
+    "message": "क्लिप $NUMBER$ - शुरुआत: $START$ अंत: $END$",
+    "description": "One clip already added to a link with several clips, listed under the link, e.g. \"Clip 1 - Start: 0:43 End: 0:50\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "1"
+      },
+      "start": {
+        "content": "$2",
+        "example": "0:43"
+      },
+      "end": {
+        "content": "$3",
+        "example": "0:50"
+      }
+    }
+  },
+  "removeClip": {
+    "message": "क्लिप $NUMBER$ हटाएं",
+    "description": "Tooltip and label of the ✕ button that removes one clip from that list.",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "badgeLabelMulti": {
+    "message": "$COUNT$ में से क्लिप $NUMBER$: $RANGE$",
+    "description": "Label on the video player while a link with several clips plays, e.g. \"Clip 2 of 3: 1:23 – 2:00\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      },
+      "count": {
+        "content": "$2",
+        "example": "3"
+      },
+      "range": {
+        "content": "$3",
+        "example": "1:23 – 2:00"
+      }
+    }
   }
 }

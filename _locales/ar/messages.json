@@ -181,5 +181,69 @@
   },
   "cancelPreviewTooltip": {
     "message": "إيقاف المعاينة والعودة إلى حيث كنت في الفيديو"
+  },
+  "nextClip": {
+    "message": "المقطع التالي",
+    "description": "Button next to Preview: adds the clip being edited to the link and clears the times for another clip. Also the button at the end of a clip that plays the link's next clip."
+  },
+  "previousClip": {
+    "message": "المقطع السابق",
+    "description": "Button at the end of a clip (not the first) in a link with several clips: plays the clip before it."
+  },
+  "nextClipTooltip": {
+    "message": "أضف هذا المقطع إلى الرابط وابدأ المقطع التالي (حتى $MAX$ مقاطع)",
+    "description": "Tooltip of the Next clip button.",
+    "placeholders": {
+      "max": {
+        "content": "$1",
+        "example": "5"
+      }
+    }
+  },
+  "clipListItem": {
+    "message": "المقطع $NUMBER$ - البداية: $START$ النهاية: $END$",
+    "description": "One clip already added to a link with several clips, listed under the link, e.g. \"Clip 1 - Start: 0:43 End: 0:50\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "1"
+      },
+      "start": {
+        "content": "$2",
+        "example": "0:43"
+      },
+      "end": {
+        "content": "$3",
+        "example": "0:50"
+      }
+    }
+  },
+  "removeClip": {
+    "message": "إزالة المقطع $NUMBER$",
+    "description": "Tooltip and label of the ✕ button that removes one clip from that list.",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      }
+    }
+  },
+  "badgeLabelMulti": {
+    "message": "المقطع $NUMBER$ من $COUNT$: $RANGE$",
+    "description": "Label on the video player while a link with several clips plays, e.g. \"Clip 2 of 3: 1:23 – 2:00\".",
+    "placeholders": {
+      "number": {
+        "content": "$1",
+        "example": "2"
+      },
+      "count": {
+        "content": "$2",
+        "example": "3"
+      },
+      "range": {
+        "content": "$3",
+        "example": "1:23 – 2:00"
+      }
+    }
   }
 }

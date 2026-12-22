@@ -38,16 +38,21 @@
     link: $('link'),
     error: $('error'),
     preview: $('preview'),
+    next: $('next-clip'),
+    added: $('clips'),
     cancelPreview: $('cancel-preview'),
     copy: $('copy'),
   };
 
   el.clipTitle.maxLength = C.MAX_TITLE_LENGTH;
+  el.next.title = t('nextClipTooltip', [String(C.MAX_CLIPS)]);
 
   let tabId = null;
   let videoId = null;
   let duration = 0;
   let link = '';
+  let added = []; // clips added with "Next clip": [{ start, end }…]
+  let clips = []; // everything in the link
   let linkType = C.DEFAULT_LINK_TYPE;
   const typeButtons = document.querySelectorAll('[data-link-type]');
 
@@ -77,22 +82,51 @@
     el.picker.hidden = true;
   }
 
+  /** The clips added so far, under the link: "Clip 1 - Start: 0:43 End: 0:50" ✕ */
+  function showAdded() {
+    el.added.replaceChildren(
+      ...added.map((c, i) => {
+        const item = document.createElement('li');
+        item.className = 'clip-item';
+        const text = document.createElement('span');
+        text.textContent = t('clipListItem', [String(i + 1), C.formatTime(c.start), C.formatTime(c.end)]);
+        const remove = document.createElement('button');
+        remove.className = 'clip-remove';
+        remove.type = 'button';
+        remove.textContent = '✕';
+        remove.title = t('removeClip', [String(i + 1)]);
+        remove.setAttribute('aria-label', remove.title);
+        remove.addEventListener('click', () => {
+          added.splice(i, 1);
+          onEdited();
+        });
+        item.append(text, remove);
+        return item;
+      })
+    );
+  }
+
   function update() {
     const start = C.parseTime(el.start.value);
     const end = C.parseTime(el.end.value);
-    const error = C.validateClip(start, end, duration);
-    el.start.classList.toggle('invalid', start == null);
-    el.end.classList.toggle('invalid', end == null || (start != null && end <= start));
+    const result = C.pickerClips(added, el.start.value, el.end.value, duration);
+    const { error, blank } = result;
+    const emptyIsFine = blank && added.length > 0;
+    clips = result.clips;
+    el.start.classList.toggle('invalid', !emptyIsFine && start == null);
+    el.end.classList.toggle('invalid', !emptyIsFine && (end == null || (start != null && end <= start)));
     el.error.textContent = error ? t(error.key, error.subs) : '';
-    link = error ? '' : C.buildClipLink(linkType, videoId, start, end, el.clipTitle.value);
+    link = error ? '' : C.buildClipLink(linkType, videoId, clips, el.clipTitle.value);
     el.link.value = link;
-    el.length.textContent = error ? '' : t('clipLength', [C.formatTime(end - start)]);
+    el.length.textContent = error ? '' : t('clipLength', [C.formatTime(C.totalLength(clips))]);
     el.copy.disabled = el.preview.disabled = !!error;
+    el.next.disabled = !!error || blank || added.length >= C.MAX_CLIPS - 1;
+    showAdded();
   }
 
   function onEdited() {
     update();
-    send({ type: 'ytcs:setDraft', videoId, start: el.start.value, end: el.end.value, title: el.clipTitle.value }).catch(() => {});
+    send({ type: 'ytcs:setDraft', videoId, start: el.start.value, end: el.end.value, title: el.clipTitle.value, clips: added }).catch(() => {});
   }
 
   async function setFromNow(input, kind) {
@@ -136,6 +170,7 @@
     el.start.value = state.initial.start;
     el.end.value = state.initial.end;
     el.clipTitle.value = state.initial.title ?? '';
+    added = Array.isArray(state.initial.clips) ? state.initial.clips : [];
     el.cancelPreview.hidden = !state.previewing;
     el.picker.hidden = false;
     update();
@@ -169,12 +204,21 @@
   el.endNow.addEventListener('click', () => setFromNow(el.end, 'end'));
 
   el.preview.addEventListener('click', () => {
-    const start = C.parseTime(el.start.value);
-    const end = C.parseTime(el.end.value);
-    if (start == null || end == null || end <= start) return;
-    send({ type: 'ytcs:preview', start, end })
+    update();
+    if (!clips.length) return;
+    send({ type: 'ytcs:preview', clips })
       .then((r) => (el.cancelPreview.hidden = !r?.ok))
       .catch(() => {});
+  });
+
+  // Adds the clip being edited to the link and clears the times for another one.
+  el.next.addEventListener('click', () => {
+    update();
+    if (el.next.disabled) return;
+    added = clips.slice();
+    el.start.value = el.end.value = '';
+    onEdited();
+    el.start.focus();
   });
 
   el.cancelPreview.addEventListener('click', () => {
